@@ -113,6 +113,30 @@
         </tbody>
       </table>
 
+      <div class="invoice-line-cards">
+        @for (line of invoice.lines; track line.id; let i = $index) {
+          <article class="line-card">
+            <div class="line-card-heading">
+              <span class="line-index">{{ i + 1 }}</span>
+              <div class="line-identification">
+                <strong>{{ line.itemDescription }}</strong>
+                <div class="line-subtitle">
+                  <span>{{ line.itemCode }}</span>
+                  @if (line.brandName) { <span>{{ line.brandName }}</span> }
+                </div>
+              </div>
+            </div>
+            <div class="line-details">
+              <div><span>MRP</span><strong>{{ line.mrp | number:'1.2-2' }}</strong></div>
+              <div><span>WSP</span><strong>{{ line.wsp | number:'1.2-2' }}</strong></div>
+              <div><span>Discount</span><strong>{{ line.appliedDiscountPct != null ? (line.appliedDiscountPct + '%') : '—' }}</strong></div>
+              <div><span>Qty</span><strong>{{ line.qty }}</strong></div>
+            </div>
+            <div class="line-total"><span>Line total</span><strong>{{ line.value | number:'1.2-2' }}</strong></div>
+          </article>
+        }
+      </div>
+
       <!-- Totals -->
       <div class="totals-block">
         <div class="total-row">

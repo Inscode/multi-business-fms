@@ -206,3 +206,35 @@
   strong { display: block; font-size: 13px; margin-bottom: 2px; }
   span   { font-size: 12px; line-height: 1.5; }
 }
+
+.invoice-line-cards { display: none; }
+
+@media (max-width: 700px) {
+  .no-print-wrapper { padding: 12px; }
+  .action-bar { gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .action-bar button, .action-bar a { min-height: 42px; }
+  .invoice-doc { padding: 18px 14px; border-radius: 10px; font-size: 13px; }
+  .doc-header { gap: 12px; flex-direction: column; margin-bottom: 18px; padding-bottom: 14px; }
+  .company-name { font-size: 19px; }
+  .invoice-meta { align-items: flex-start; flex-direction: row; flex-wrap: wrap; gap: 7px 10px; }
+  .inv-no { flex-basis: 100%; font-size: 18px; overflow-wrap: anywhere; }
+  .customer-block { padding: 12px; margin-bottom: 16px; }
+  .inv-table { display: none; }
+  .invoice-line-cards { display: grid; gap: 10px; margin-bottom: 20px; }
+  .line-card { border: 1px solid #e8eaf6; border-radius: 9px; padding: 12px; min-width: 0; }
+  .line-card-heading { display: flex; align-items: flex-start; gap: 9px; }
+  .line-index { flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #e8eaf6; color: #3949ab; font-size: 12px; font-weight: 700; }
+  .line-identification { min-width: 0; }
+  .line-identification strong { color: #263238; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+  .line-subtitle { display: flex; flex-wrap: wrap; gap: 5px 10px; color: #718096; font-size: 11px; margin-top: 4px; }
+  .line-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin-top: 12px; }
+  .line-details div { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .line-details span, .line-total span { color: #718096; }
+  .line-details strong { color: #37474f; text-align: right; }
+  .line-total { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid #edf0f5; margin-top: 10px; padding-top: 9px; font-size: 13px; }
+  .line-total strong { color: #1a237e; font-size: 15px; }
+  .total-row { min-width: 0; width: 100%; gap: 14px; font-size: 12px; }
+  .total-row span:last-child { min-width: 95px; }
+  .net-row { font-size: 15px; }
+  .doc-footer { gap: 8px; flex-direction: column; margin-top: 20px; }
+}

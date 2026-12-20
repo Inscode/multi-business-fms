@@ -98,6 +98,12 @@ export const routes: Routes = [
               .then(m => m.InvoiceListComponent)
           },
           {
+            path: 'cancelled',
+            canActivate: [importGuard],
+            loadComponent: () => import('./features/invoicing/features/invoices/cancelled-invoices.component')
+              .then(m => m.CancelledInvoicesComponent)
+          },
+          {
             path: 'invoices/new',
             loadComponent: () => import('./features/invoicing/features/invoices/invoice-form/invoice-form.component')
               .then(m => m.InvoiceFormComponent)

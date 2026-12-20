@@ -84,6 +84,10 @@ public class InvoiceService {
     @Transactional
     public InvoiceResponse create(InvoiceRequest req, String createdBy, InvoiceSource source,
                                    Long importBatchId) {
+        if (source == InvoiceSource.MANUAL && req.getMethod() == InvoiceMethod.STATIONERY_ONLY) {
+            throw new IllegalArgumentException("New stationery invoices are currently disabled");
+        }
+
         Customer customer = customerRepo.findById(req.getCustomerId())
                 .orElseThrow(() -> new EntityNotFoundException("Customer not found"));
 
@@ -143,6 +147,9 @@ public class InvoiceService {
         for (var lr : req.getLines()) {
             Item item = itemRepo.findById(lr.getItemId())
                     .orElseThrow(() -> new EntityNotFoundException("Item not found: " + lr.getItemId()));
+            if (source == InvoiceSource.MANUAL && item.getCategory() == CategoryType.STATIONERY) {
+                throw new IllegalArgumentException("Stationery items are currently unavailable for new invoices");
+            }
             itemsById.put(item.getId(), item);
             guardFreeIssue(req.getMethod(), item, freeQtyOf(lr));
             // Free goods leave the warehouse too, so they count against available stock.
@@ -270,6 +277,17 @@ public class InvoiceService {
     public Page<InvoiceSummaryResponse> search(InvoiceMethod method, LocalDate from, LocalDate to,
                                                String search, Pageable pageable) {
         return invoiceRepo.search(method, from, to, search, pageable)
+                .map(i -> toSummary(i, recomputeTotals(i)));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<InvoiceSummaryResponse> cancelledBetween(LocalDate from, LocalDate to, Pageable pageable) {
+        LocalDate start = from == null ? (to == null ? LocalDate.now() : to) : from;
+        LocalDate end = to == null ? start : to;
+        if (start.isAfter(end)) {
+            throw new IllegalArgumentException("Start date must be on or before end date.");
+        }
+        return invoiceRepo.findCancelledBetween(start.atStartOfDay(), end.plusDays(1).atStartOfDay(), pageable)
                 .map(i -> toSummary(i, recomputeTotals(i)));
     }
 
@@ -844,6 +862,7 @@ public class InvoiceService {
         s.setCancelled(inv.isCancelled());
         s.setCancelReason(inv.getCancelReason());
         s.setCancelledBy(inv.getCancelledBy());
+        s.setCancelledAt(inv.getCancelledAt());
         s.setId(inv.getId());
         s.setInvoiceNo(inv.getInvoiceNo());
         s.setExternalRef(inv.getExternalRef());

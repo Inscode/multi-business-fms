@@ -33,6 +33,20 @@
   mat-form-field { flex: 1; min-width: 180px; }
   .cat-field  { max-width: 200px; }
   .date-field { max-width: 200px; }
+  .amount-field { max-width: 270px; }
+}
+
+.grn-date-filter {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 9px;
+  background: #fff;
+  label { display: grid; gap: 5px; color: #546e7a; font-size: 12px; }
+  input { min-height: 38px; padding: 6px 9px; border: 1px solid #cbd5e0; border-radius: 6px; font: inherit; }
 }
 
 .cat-hint {
@@ -129,6 +143,57 @@
   mat-icon { font-size: 16px; width: 16px; height: 16px; }
 }
 
+.amount-mismatch, .amount-missing {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.amount-mismatch { color: #8a3b00; background: #fff3e0; }
+.amount-missing { color: #526171; background: #f3f6fa; }
+.amount-mismatch mat-icon { flex: 0 0 auto; }
+
+.paste-toolbar { margin: -4px 0 12px; }
+.paste-panel {
+  border: 1px solid #d8def3;
+  border-radius: 9px;
+  background: #fafbff;
+  padding: 14px;
+  margin-bottom: 16px;
+}
+.paste-heading { display: grid; gap: 5px; color: #34456a; font-size: 13px; }
+.paste-heading span { color: #66758a; font-size: 12px; line-height: 1.5; }
+.prompt-box { margin: 8px 0; }
+.prompt-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.ai-prompt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 280px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 7px;
+  background: #f0f3fa;
+  color: #34456a;
+  font: 12px/1.55 monospace;
+}
+.paste-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid #cbd5e0;
+  border-radius: 7px;
+  font: 12px/1.5 monospace;
+  resize: vertical;
+}
+.paste-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.paste-result { display: grid; gap: 7px; margin-top: 10px; font-size: 12px; line-height: 1.5; }
+.paste-ok { color: #2e7d32; font-weight: 600; }
+.paste-warning { padding: 8px 10px; border-radius: 6px; background: #fff8e1; color: #795548; overflow-wrap: anywhere; }
+
 // ── Status tabs ────────────────────────────────────────────────────
 .status-tabs {
   display: flex;
@@ -217,6 +282,19 @@
   }
 }
 
+.grn-tax-summary {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 9px 11px;
+  margin: 0 0 10px;
+  border-radius: 6px;
+  background: #f5f7ff;
+  color: #607d8b;
+  font-size: 12px;
+  strong { color: #283593; }
+}
+
 .inner-table {
   width: 100%;
   border-collapse: collapse;
@@ -261,10 +339,17 @@
 }
 
 @media (max-width: 700px) {
+  .form-row .amount-field,
   .form-row mat-form-field,
   .line-row .item-field,
   .line-row .qty-field,
   .line-row .cost-field { width: 100%; max-width: none; }
+}
+
+@media (max-width: 600px) {
+  .grn-date-filter { align-items: stretch; }
+  .grn-date-filter label, .grn-date-filter button { width: 100%; }
+  .form-totals { flex-direction: column; gap: 6px; }
 }
 
 // Confirms an item is actually picked, not just typed

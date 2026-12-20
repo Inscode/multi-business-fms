@@ -113,14 +113,23 @@ public class InvoiceController {
         return ResponseEntity.ok(invoiceService.search(method, from, to, search, pageable));
     }
 
+    @GetMapping("/cancelled")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT', 'MAIN_ACCOUNTANT')")
+    public ResponseEntity<Page<InvoiceSummaryResponse>> cancelled(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            Pageable pageable) {
+        return ResponseEntity.ok(invoiceService.cancelledBetween(from, to, pageable));
+    }
+
     /**
      * Voids an invoice and the bill it raised, and puts the stock back.
      *
-     * <p>Admin only. The invoice is kept under its number — it was issued, and the goods
+     * <p>Admin and finance accountants may cancel. The invoice is kept under its number — it was issued, and the goods
      * moved — so the record of what happened survives.
      */
     @PatchMapping("/{id}/cancel")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT', 'MAIN_ACCOUNTANT')")
     public ResponseEntity<Void> cancel(@PathVariable Long id,
                                        @RequestBody(required = false) Map<String, String> body,
                                        Authentication auth) {

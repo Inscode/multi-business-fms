@@ -242,8 +242,11 @@ public class CashFlowService {
 
     // ── helpers ──────────────────────────────────────────────────────
 
-    /** What is actually payable on a note: gross less the supplier discount. */
+    /** New notes retain the validated supplier total including VAT; old notes use their historic calculation. */
     private BigDecimal netValue(GoodsReceivedNote g) {
+        if (g.getSupplierFinalAmount() != null) {
+            return g.getSupplierFinalAmount().setScale(2, RoundingMode.HALF_UP);
+        }
         BigDecimal gross = g.getLines().stream()
                 .map(l -> l.getLineTotal() != null ? l.getLineTotal() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);

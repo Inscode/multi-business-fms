@@ -504,8 +504,8 @@ public class ImportController {
     }
 
     private void validateImportCategory(CategoryType category) {
-        if (category != CategoryType.RAINCO && category != CategoryType.STATIONERY) {
-            throw new IllegalArgumentException("Import category must be RAINCO or STATIONERY");
+        if (category != CategoryType.RAINCO) {
+            throw new IllegalArgumentException("Only Rainco invoices can currently be imported");
         }
     }
 }

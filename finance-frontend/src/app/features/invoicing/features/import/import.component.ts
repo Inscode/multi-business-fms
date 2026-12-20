@@ -56,8 +56,6 @@ interface ParsedInvoice {
   customerSearch?: string;
   /** Customer this will actually be imported against. */
   chosenId?: number | null;
-  /** Optional free umbrella (K01047) given against this invoice. */
-  freeUmbrella?: number | null;
   /** Dropped from this load — not imported, not counted in the totals. */
   excluded?: boolean;
   /** The number this will carry, editable by an admin. Never allowed to be empty. */
@@ -115,7 +113,7 @@ interface ImportResponse {
   errors: string[];
 }
 
-type ImportCategory = 'RAINCO' | 'STATIONERY';
+type ImportCategory = 'RAINCO';
 
 @Component({
   selector: 'app-import',
@@ -309,7 +307,6 @@ export class ImportComponent implements OnInit {
     for (const f of this.selectedFiles) fd.append('files', f);
     fd.append('category', this.selectedCategory);
     fd.append('customerOverrides', JSON.stringify(this.customerOverrides()));
-    fd.append('freeUmbrellas', JSON.stringify(this.freeUmbrellas()));
     fd.append('excludeRefs', JSON.stringify(this.excludedRefs()));
     fd.append('numberOverrides', JSON.stringify(this.numberOverrides()));
     if (this.batchId) fd.append('batchId', String(this.batchId));
@@ -387,19 +384,6 @@ export class ImportComponent implements OnInit {
 
   chosenName(inv: ParsedInvoice): string {
     return this.customers.find(c => c.id === inv.chosenId)?.name ?? '';
-  }
-
-  /** Only stationery invoices carry the free umbrella. */
-  get isStationery(): boolean { return this.selectedCategory === 'STATIONERY'; }
-
-  /** externalRef → free umbrella qty, for the confirm call. */
-  private freeUmbrellas(): Record<string, number> {
-    const map: Record<string, number> = {};
-    for (const inv of this.kept()) {
-      const q = Number(inv.freeUmbrella ?? 0);
-      if (inv.invoiceNo && q > 0) map[inv.invoiceNo] = q;
-    }
-    return map;
   }
 
   /** Free quantities the sheet already carries — nothing to type for these. */

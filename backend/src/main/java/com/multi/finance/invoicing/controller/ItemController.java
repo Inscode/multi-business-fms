@@ -44,12 +44,17 @@ public class ItemController {
                                    @RequestParam(required = false, defaultValue = "false") boolean includeInactive) {
         List<Item> items;
         if (category != null) {
-            items = includeInactive
-                    ? itemRepo.findByCategoryWithBrandIncludingInactive(category)
-                    : itemRepo.findByCategoryWithBrand(category);
+            if (category == CategoryType.STATIONERY) {
+                items = List.of();
+            } else {
+                items = includeInactive
+                        ? itemRepo.findByCategoryWithBrandIncludingInactive(category)
+                        : itemRepo.findByCategoryWithBrand(category);
+            }
         } else {
-            items = itemRepo.findAllWithBrand();
-            if (!includeInactive) items = items.stream().filter(Item::isActive).toList();
+            items = includeInactive
+                    ? itemRepo.findAllWithBrandExcludingCategory(CategoryType.STATIONERY)
+                    : itemRepo.findActiveWithBrandExcludingCategory(CategoryType.STATIONERY);
         }
         return items.stream().map(this::toResponse).toList();
     }
@@ -58,6 +63,7 @@ public class ItemController {
     @Transactional
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ItemResponse> create(@Valid @RequestBody ItemRequest req) {
+        rejectStationery(req);
         Brand brand = brandRepo.findById(req.getBrandId())
                 .orElseThrow(() -> new EntityNotFoundException("Brand not found"));
         Item item = new Item();
@@ -71,6 +77,7 @@ public class ItemController {
     @Transactional
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ItemResponse> update(@PathVariable Long id, @Valid @RequestBody ItemRequest req) {
+        rejectStationery(req);
         Item item = itemRepo.findById(id).orElseThrow(() -> new EntityNotFoundException("Item not found"));
         Brand brand = brandRepo.findById(req.getBrandId())
                 .orElseThrow(() -> new EntityNotFoundException("Brand not found"));
@@ -118,6 +125,12 @@ public class ItemController {
         item.setWholesalePrice(req.getWholesalePrice());
         item.setCostPrice(req.getCostPrice());
         if (req.getActive() != null) item.setActive(req.getActive());
+    }
+
+    private void rejectStationery(ItemRequest req) {
+        if (req.getCategory() == CategoryType.STATIONERY) {
+            throw new IllegalArgumentException("Stationery items are currently unavailable");
+        }
     }
 
     private ItemResponse toResponse(Item item) {

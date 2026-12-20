@@ -62,6 +62,7 @@ public class InvoiceSummaryResponse {
     private boolean cancelled;
     private String cancelReason;
     private String cancelledBy;
+    private LocalDateTime cancelledAt;
 
     private boolean reviewed;
     private String reviewedBy;

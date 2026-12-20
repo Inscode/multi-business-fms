@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,11 +33,13 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     Optional<Invoice> findByBillIdWithLines(@Param("billId") Long billId);
 
     @Query(value = "SELECT i FROM Invoice i JOIN FETCH i.customer c WHERE " +
+           "i.cancelled = false AND " +
            "(:method IS NULL OR i.method = :method) AND " +
            "(:from IS NULL OR i.invoiceDate >= :from) AND " +
            "(:to IS NULL OR i.invoiceDate <= :to) AND " +
            "(:search IS NULL OR LOWER(i.invoiceNo) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR LOWER(c.name) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))",
            countQuery = "SELECT count(i) FROM Invoice i JOIN i.customer c WHERE " +
+           "i.cancelled = false AND " +
            "(:method IS NULL OR i.method = :method) AND " +
            "(:from IS NULL OR i.invoiceDate >= :from) AND " +
            "(:to IS NULL OR i.invoiceDate <= :to) AND " +
@@ -46,6 +49,14 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
                          @Param("to") LocalDate to,
                          @Param("search") String search,
                          Pageable pageable);
+
+    @Query(value = "SELECT i FROM Invoice i JOIN FETCH i.customer c WHERE i.cancelled = true " +
+           "AND i.cancelledAt >= :from AND i.cancelledAt < :to ORDER BY i.cancelledAt DESC",
+           countQuery = "SELECT count(i) FROM Invoice i JOIN i.customer c WHERE i.cancelled = true " +
+           "AND i.cancelledAt >= :from AND i.cancelledAt < :to")
+    Page<Invoice> findCancelledBetween(@Param("from") LocalDateTime from,
+                                       @Param("to") LocalDateTime to,
+                                       Pageable pageable);
 
     long countByReviewedFalse();
 

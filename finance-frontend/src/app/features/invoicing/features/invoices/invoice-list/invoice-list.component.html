@@ -87,8 +87,8 @@
                 <a mat-icon-button [routerLink]="['/invoicing/invoices', inv.id]" matTooltip="View">
                   <mat-icon>visibility</mat-icon>
                 </a>
-                @if (isAdmin && !inv.cancelled) {
-                  <button mat-icon-button (click)="cancelInvoice(inv)"
+                @if (canCancel && !inv.cancelled) {
+                  <button mat-icon-button class="desktop-cancel" (click)="cancelInvoice(inv)"
                           matTooltip="Cancel — voids the bill too and returns the stock">
                     <mat-icon>block</mat-icon>
                   </button>
@@ -104,6 +104,37 @@
           }
         </tbody>
       </table>
+
+      <div class="invoice-cards">
+        @for (inv of invoices; track inv.id) {
+          <article class="invoice-card" [class.card-cancelled]="inv.cancelled">
+            <div class="invoice-card-top">
+              <div>
+                <div class="invoice-card-number">{{ inv.invoiceNo }}</div>
+                <div class="invoice-card-date">{{ inv.invoiceDate | date:'dd MMM yyyy' }}</div>
+              </div>
+              @if (inv.cancelled) { <span class="badge danger">CANCELLED</span> }
+            </div>
+            <div class="invoice-card-customer">{{ inv.customerName }}</div>
+            <div class="invoice-card-meta">
+              <span class="badge {{ methodClass(inv.method) }}">{{ methodLabel(inv.method) }}</span>
+              <span class="badge {{ typeClass(inv.invoiceType) }}">{{ inv.invoiceType }}</span>
+            </div>
+            <div class="invoice-card-total"><span>Net total</span><strong>{{ inv.netTotal | number:'1.2-2' }}</strong></div>
+            <div class="invoice-card-actions">
+              <a mat-stroked-button [routerLink]="['/invoicing/invoices', inv.id]"><mat-icon>visibility</mat-icon> View</a>
+              @if (canCancel && !inv.cancelled) {
+                <button mat-flat-button color="warn" class="mobile-cancel" (click)="cancelInvoice(inv)">
+                  <mat-icon>block</mat-icon> Cancel invoice
+                </button>
+              }
+              @if (isAdmin && !inv.cancelled) {
+                <button mat-icon-button aria-label="Delete invoice" (click)="deleteInvoice(inv)"><mat-icon>delete</mat-icon></button>
+              }
+            </div>
+          </article>
+        }
+      </div>
 
       <!-- Pagination -->
       <div class="pagination">

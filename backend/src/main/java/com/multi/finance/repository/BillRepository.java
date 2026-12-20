@@ -65,6 +65,13 @@ public interface BillRepository extends JpaRepository<Bill, Long> {
     BigDecimal sumOutstandingByBusinessExcludingLinking(@Param("business") BusinessType business);
 
     @Query("SELECT COALESCE(SUM(b.balanceRemaining), 0) FROM Bill b " +
+            "WHERE b.status NOT IN ('CANCELLED', 'COMPLETED', 'AWAITING_CONFIRMATION') " +
+            "AND b.settledOn IS NULL " +
+            "AND (b.fullyPaid IS NULL OR b.fullyPaid = false) " +
+            "AND (b.willBeLinked IS NULL OR b.willBeLinked = false)")
+    BigDecimal sumOutstandingExcludingLinking();
+
+    @Query("SELECT COALESCE(SUM(b.balanceRemaining), 0) FROM Bill b " +
             "WHERE b.business = :business AND b.billType = 'CASH' " +
             "AND b.balanceRemaining > 0 AND b.settledOn IS NULL " +
             "AND b.status NOT IN ('CANCELLED', 'COMPLETED', 'AWAITING_CONFIRMATION') " +
@@ -77,6 +84,15 @@ public interface BillRepository extends JpaRepository<Bill, Long> {
             "AND (b.willBeLinked IS NULL OR b.willBeLinked = false) " +
             "AND (b.excludedFromAging IS NULL OR b.excludedFromAging = false)")
     BigDecimal sumCashPendingByBusiness(@Param("business") BusinessType business);
+
+    @Query("SELECT COALESCE(SUM(b.balanceRemaining), 0) FROM Bill b " +
+            "WHERE b.billType = 'CASH' AND b.balanceRemaining > 0 " +
+            "AND b.settledOn IS NULL " +
+            "AND b.status NOT IN ('CANCELLED', 'COMPLETED', 'AWAITING_CONFIRMATION') " +
+            "AND (b.fullyPaid IS NULL OR b.fullyPaid = false) " +
+            "AND (b.willBeLinked IS NULL OR b.willBeLinked = false) " +
+            "AND (b.excludedFromAging IS NULL OR b.excludedFromAging = false)")
+    BigDecimal sumCashPending();
 
     @Query("SELECT COALESCE(SUM(b.balanceRemaining), 0) FROM Bill b " +
             "WHERE b.business = :business AND b.billType = 'CASH' " +

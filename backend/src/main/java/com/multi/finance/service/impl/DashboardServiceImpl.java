@@ -79,6 +79,9 @@ public class DashboardServiceImpl {
                         .countByBillDateAndStatus(today, BillStatus.STORE_RECEIVED))
                 .pendingPayments(paymentRepository
                         .countByStatus(PaymentStatus.ENTERED))
+                .pendingBills(billRepository.countByStatusIn(PENDING_STATUSES))
+                .totalOutstanding(billRepository.sumOutstandingExcludingLinking())
+                .cashPending(billRepository.sumCashPending())
                 .recentBills(billRepository.findTop5ByOrderByCreatedAtDesc()
                         .stream().map(this::toBillSummary).toList())
                 .unassignedBills(billRepository.findByStatus(BillStatus.CREATED)

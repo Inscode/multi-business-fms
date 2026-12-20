@@ -2,7 +2,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/finance_dev
     username: postgres
-    password: postgres
+    password: Rush2001#
     driver-class-name: org.postgresql.Driver
 
     hikari:
@@ -15,9 +15,14 @@ spring:
     show-sql: true
 
   flyway:
-    enabled: true
+    enabled: false
     baseline-on-migrate: true
     locations: classpath:db/migration
+
+imagekit:
+  public-key: public-key
+  private-key: private-key
+  url-endpoint: /app/imageket
 
 app:
   admin:

@@ -23,9 +23,8 @@ interface DraftLine {
 }
 
 /**
- * Goods received notes. Accountants and admins enter what arrived; only an admin
- * approves, and stock moves at that point. Picking the category drives which items
- * (with their brand and price) can be added to the note.
+ * Goods received notes. Accountants and admins record received goods directly to stock.
+ * Picking the category drives which items (with their brand and price) can be added.
  */
 @Component({
   selector: 'app-grn-list',
@@ -47,7 +46,7 @@ export class GrnListComponent implements OnInit {
 
   grns: Grn[] = [];
   loading = true;
-  tab: 'ALL' | GrnStatus = 'PENDING';
+  tab: 'ALL' | GrnStatus = 'APPROVED';
 
   rejectingId: number | null = null;
   rejectReason = '';
@@ -62,11 +61,44 @@ export class GrnListComponent implements OnInit {
   items: Item[] = [];
   itemsLoading = false;
   supplierName = '';
-  receivedDate = new Date().toISOString().substring(0, 10);
+  supplierInvoiceDate = this.todayLocal();
+  receivedDate = this.todayLocal();
+  fromReceivedDate = this.todayLocal();
+  toReceivedDate = this.todayLocal();
   paymentTermsDays: number | null = null;
+  supplierFinalAmount: number | null = null;
   openingStock = false;
   notes = '';
   lines: DraftLine[] = [{ itemId: null, qty: null, search: '' }];
+
+  showPaste = false;
+  showPastePrompt = false;
+  promptCopied = false;
+  pasteText = '';
+  pasteResult: {
+    added: number;
+    unknown: string[];
+    ambiguous: { code: string; qty: number; candidates: string[] }[];
+    mismatched: { code: string; expected: number; catalog: number }[];
+  } | null = null;
+
+  readonly grnAiPrompt = [
+    'Read this supplier tax invoice image. Output only CSV, with no explanation and no code fences.',
+    '',
+    'Use exactly this header:',
+    'code,qty,mrp',
+    '',
+    'For each product row, output:',
+    '- code: item code exactly as printed',
+    '- qty: quantity as a plain number',
+    '- mrp: per-item MRP as a number without thousands separators or currency symbols',
+    '',
+    'Rules:',
+    '- Do not use UNIT PRICE or AMOUNT. The system checks MRP less 18% against catalog price and calculates the GRN cost from the catalog.',
+    '- Keep codes exactly as printed. Do not add or remove letters or prefixes.',
+    '- Do not guess unreadable codes, quantities or MRPs. Write UNREADABLE for that value.',
+    '- Include product rows only. Skip invoice details, discounts, VAT, subtotals and totals.',
+  ].join('\n');
 
   get isAdmin(): boolean { return this.auth.getRole() === 'ADMIN'; }
 
@@ -78,11 +110,22 @@ export class GrnListComponent implements OnInit {
 
   load() {
     this.loading = true;
-    this.svc.list().pipe(catchError(() => of([]))).subscribe(data => {
+    const from = this.isAdmin ? this.fromReceivedDate : undefined;
+    const to = this.isAdmin ? this.toReceivedDate : undefined;
+    this.svc.list(undefined, from, to).pipe(catchError(() => of([]))).subscribe(data => {
       this.grns = data;
       this.loading = false;
       this.cdr.markForCheck();
     });
+  }
+
+  private todayLocal(): string {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+
+  applyReceivedDateFilter(): void {
+    if (this.fromReceivedDate && this.toReceivedDate && this.fromReceivedDate <= this.toReceivedDate) this.load();
   }
 
   setTab(t: 'ALL' | GrnStatus) { this.tab = t; this.cdr.markForCheck(); }
@@ -97,12 +140,18 @@ export class GrnListComponent implements OnInit {
     this.showForm = true;
     this.category = 'RAINCO';
     this.supplierName = '';
-    this.receivedDate = new Date().toISOString().substring(0, 10);
+    this.supplierInvoiceDate = this.todayLocal();
+    this.receivedDate = this.todayLocal();
     this.paymentTermsDays = null;
+    this.supplierFinalAmount = null;
     this.openingStock = false;
     this.notes = '';
     this.errorMsg = '';
     this.lines = [this.blankLine()];
+    this.showPaste = false;
+    this.showPastePrompt = false;
+    this.pasteText = '';
+    this.pasteResult = null;
     this.loadItems();
     this.cdr.markForCheck();
   }
@@ -127,6 +176,109 @@ export class GrnListComponent implements OnInit {
 
   private blankLine(): DraftLine {
     return { itemId: null, qty: null, search: '' };
+  }
+
+  copyGrnPrompt(): void {
+    navigator.clipboard.writeText(this.grnAiPrompt).then(() => {
+      this.promptCopied = true;
+      this.cdr.markForCheck();
+      setTimeout(() => { this.promptCopied = false; this.cdr.markForCheck(); }, 2000);
+    }).catch(() => {
+      this.showPastePrompt = true;
+      this.cdr.markForCheck();
+    });
+  }
+
+  private normalizeCode(code: string): string {
+    return code.trim().toUpperCase().replace(/^RC[\s-]*/, '').replace(/(\d)[A-Z]$/, '$1');
+  }
+
+  private numericValue(value: string): number {
+    return Number(value.trim().replace(/,/g, '').replace(/[^\d.-]/g, ''));
+  }
+
+  /** Accept the AI's code,qty,mrp format or the supplier's pipe-separated item table. */
+  applyPaste(): void {
+    const unknown: string[] = [];
+    const ambiguous: { code: string; qty: number; candidates: string[] }[] = [];
+    const mismatched: { code: string; expected: number; catalog: number }[] = [];
+    let added = 0;
+
+    for (const raw of this.pasteText.split(/\r?\n/)) {
+      const row = raw.trim().replace(/^\|/, '').replace(/\|$/, '').trim();
+      if (!row || /^[-:\s|]+$/.test(row) || /^(code|item\s*code)\b/i.test(row)
+          || /^(product\s*details|invoice\s*(details|summary))\b/i.test(row)) continue;
+
+      let code = '';
+      let qtyText = '';
+      let mrpText = '';
+      if (row.includes('|')) {
+        const cells = row.split('|').map(c => c.trim());
+        if (/^ITEM\s*CODE$/i.test(cells[0] ?? '')) continue;
+        if (cells.length >= 6) {
+          [code, qtyText, mrpText] = [cells[0], cells[2], cells[3]];
+        } else {
+          [code, qtyText, mrpText] = cells;
+        }
+      } else {
+        const cells = row.split(/[,\t]+|\s{2,}/).map(c => c.trim()).filter(Boolean);
+        if (cells.length < 2) continue;
+        [code, qtyText, mrpText] = cells;
+      }
+
+      const qty = this.numericValue(qtyText);
+      const mrp = this.numericValue(mrpText ?? '');
+      if (!code || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(mrp) || mrp <= 0) {
+        unknown.push(code || row);
+        continue;
+      }
+
+      const exact = this.items.filter(item => item.itemCode.trim().toUpperCase() === code.trim().toUpperCase());
+      const candidates = exact.length ? exact : this.items.filter(item => this.normalizeCode(item.itemCode) === this.normalizeCode(code));
+      if (!candidates.length) {
+        unknown.push(code);
+        continue;
+      }
+
+      const expectedCatalogPrice = Math.round(mrp * 0.82 * 100) / 100;
+      let item: Item | undefined;
+      if (candidates.length === 1) {
+        item = candidates[0];
+      } else {
+        const priceMatches = candidates.filter(candidate => {
+          const systemPrice = this.itemPrice(candidate);
+          return systemPrice != null && Math.abs(systemPrice - expectedCatalogPrice) < 0.5;
+        });
+        if (priceMatches.length === 1) item = priceMatches[0];
+        else ambiguous.push({
+          code,
+          qty,
+          candidates: candidates.map(candidate =>
+            `${candidate.itemCode} (${candidate.description}, Rs ${this.itemPrice(candidate)?.toFixed(2) ?? 'no price'})`),
+        });
+      }
+      if (!item) continue;
+
+      const catalogPrice = this.itemPrice(item);
+      if (catalogPrice != null && Math.abs(catalogPrice - expectedCatalogPrice) >= 0.5) {
+        mismatched.push({ code: item.itemCode, expected: expectedCatalogPrice, catalog: catalogPrice });
+      }
+      const existing = this.lines.find(line => line.itemId === item!.id);
+      if (existing) existing.qty = (existing.qty ?? 0) + qty;
+      else {
+        const blank = this.lines.find(line => line.itemId == null);
+        if (blank) {
+          blank.itemId = item.id;
+          blank.qty = qty;
+          blank.search = this.itemLabel(item.id);
+        } else this.lines.push({ itemId: item.id, qty, search: this.itemLabel(item.id) });
+      }
+      added++;
+    }
+
+    this.pasteResult = { added, unknown, ambiguous, mismatched };
+    if (added > 0) this.pasteText = '';
+    this.cdr.markForCheck();
   }
 
   addLine() {
@@ -235,6 +387,15 @@ export class GrnListComponent implements OnInit {
     return this.lines.reduce((sum, l) => sum + (this.netOf(l) ?? 0), 0);
   }
 
+  get formFinalAmount(): number {
+    return this.formNetTotal;
+  }
+
+  get finalAmountMatches(): boolean {
+    return this.supplierFinalAmount != null && Number.isFinite(this.supplierFinalAmount)
+      && Math.abs(Math.round(this.supplierFinalAmount * 100) / 100 - this.formFinalAmount) <= 0.01;
+  }
+
   get formDiscountAmount(): number {
     return Math.round((this.formTotal - this.formNetTotal) * 100) / 100;
   }
@@ -276,19 +437,22 @@ export class GrnListComponent implements OnInit {
 
   get formValid(): boolean {
     return !!this.receivedDate &&
+      !!this.supplierInvoiceDate &&
       this.lines.length > 0 &&
       this.lines.every(l => l.itemId != null && l.qty != null && l.qty > 0);
   }
 
   submit() {
-    if (!this.formValid) return;
+    if (!this.formValid || !this.finalAmountMatches) return;
     this.saving = true;
     this.errorMsg = '';
 
     this.svc.create({
       category: this.category,
       supplierName: this.supplierName || undefined,
+      supplierInvoiceDate: this.supplierInvoiceDate,
       receivedDate: this.receivedDate,
+      supplierFinalAmount: this.supplierFinalAmount!,
       paymentTermsDays: this.openingStock ? undefined : (this.paymentTermsDays ?? undefined),
       paymentRequired: !this.openingStock,
       notes: this.notes || undefined,
@@ -298,7 +462,11 @@ export class GrnListComponent implements OnInit {
       return of(null);
     })).subscribe(res => {
       this.saving = false;
-      if (res) { this.showForm = false; this.load(); }
+      if (res) {
+        this.showForm = false;
+        if (this.isAdmin) this.fromReceivedDate = this.toReceivedDate = this.receivedDate;
+        this.load();
+      }
       this.cdr.markForCheck();
     });
   }
