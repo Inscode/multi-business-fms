@@ -22,23 +22,27 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Goods received notes. Accountants and admins record incoming stock; only an admin
- * can approve, and stock levels move at that moment — never at submission.
+ * Goods received notes. Accountants and admins record incoming stock; new notes post
+ * their stock immediately as part of the same transaction.
  */
 @RestController
 @RequestMapping("/api/invoicing/grn")
 @RequiredArgsConstructor
 @PreAuthorize("hasAnyRole('ADMIN', 'ACCOUNTANT', 'MAIN_ACCOUNTANT')")
 public class GrnController {
+
+    private static final BigDecimal DEFAULT_VAT_PCT = new BigDecimal("18.00");
 
     private final GrnRepository grnRepo;
     private final ItemRepository itemRepo;
@@ -52,16 +56,21 @@ public class GrnController {
         GoodsReceivedNote grn = new GoodsReceivedNote();
         grn.setCategory(req.getCategory());
         grn.setSupplierName(req.getSupplierName());
+        grn.setSupplierInvoiceDate(req.getSupplierInvoiceDate());
         grn.setReceivedDate(req.getReceivedDate());
+        grn.setVatPct(DEFAULT_VAT_PCT);
+        grn.setSupplierFinalAmount(req.getSupplierFinalAmount().setScale(2, RoundingMode.HALF_UP));
         grn.setNotes(req.getNotes());
         grn.setSubmittedBy(auth.getName());
-        grn.setStatus(GrnStatus.PENDING);
+        grn.setStatus(GrnStatus.APPROVED);
         grn.setDiscountPct(categoryDiscount(req.getCategory()));
         grn.setPaymentTermsDays(req.getPaymentTermsDays());
         grn.setPaymentRequired(req.getPaymentRequired() == null || req.getPaymentRequired());
         if (req.getPaymentTermsDays() != null) {
             grn.setDueDate(req.getReceivedDate().plusDays(req.getPaymentTermsDays()));
         }
+        grn.setReviewedBy(auth.getName());
+        grn.setReviewedAt(LocalDateTime.now());
         grn.setGrnNo(String.format("GRN-%06d", grnRepo.nextSequenceValue()));
 
         List<GrnLine> lines = new ArrayList<>();
@@ -89,16 +98,36 @@ public class GrnController {
         }
 
         grn.getLines().addAll(lines);
+        BigDecimal expectedTotal = calculateFinalAmount(grn);
+        if (grn.getSupplierFinalAmount().subtract(expectedTotal).abs().compareTo(new BigDecimal("0.01")) > 0) {
+            throw new IllegalArgumentException("Entered invoice total Rs " + grn.getSupplierFinalAmount()
+                    + " does not match the calculated GRN total, Rs " + expectedTotal
+                    + ". Check the item codes, quantities, MRP, discount and final amount.");
+        }
         grnRepo.save(grn);
+
+        for (GrnLine line : grn.getLines()) {
+            itemRepo.adjustStock(line.getItem().getId(), line.getQty());
+            StockMovement movement = new StockMovement();
+            movement.setItem(line.getItem());
+            movement.setType(StockMovementType.GRN_RECEIPT);
+            movement.setQuantity(line.getQty());
+            movement.setReferenceId(grn.getId());
+            movement.setReferenceType("GRN");
+            movementRepo.save(movement);
+        }
         return ResponseEntity.ok(toResponse(grn));
     }
 
     @GetMapping
     @Transactional(readOnly = true)
-    public List<GrnResponse> list(@RequestParam(required = false) GrnStatus status) {
-        List<GoodsReceivedNote> grns = status != null
-                ? grnRepo.findByStatusWithLines(status)
-                : grnRepo.findAllWithLines();
+    public List<GrnResponse> list(@RequestParam(required = false) GrnStatus status,
+                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException("Start date must be on or before end date.");
+        }
+        List<GoodsReceivedNote> grns = grnRepo.findWithFilters(status, from, to);
         return grns.stream().map(this::toResponse).toList();
     }
 
@@ -241,7 +270,10 @@ public class GrnController {
         r.setGrnNo(grn.getGrnNo());
         r.setCategory(grn.getCategory());
         r.setSupplierName(grn.getSupplierName());
+        r.setSupplierInvoiceDate(grn.getSupplierInvoiceDate());
         r.setReceivedDate(grn.getReceivedDate());
+        r.setVatPct(grn.getVatPct());
+        r.setSupplierFinalAmount(grn.getSupplierFinalAmount());
         r.setPaymentTermsDays(grn.getPaymentTermsDays());
         r.setDueDate(grn.getDueDate());
         r.setPaymentRequired(grn.getPaymentRequired());
@@ -283,7 +315,21 @@ public class GrnController {
         r.setTotalCost(gross);
         r.setNetTotal(net);
         r.setDiscountAmount(gross.subtract(net));
+        r.setSubtotalAfterDiscount(net);
+        r.setNetTotal(grn.getSupplierFinalAmount() != null
+                ? grn.getSupplierFinalAmount().setScale(2, RoundingMode.HALF_UP)
+                : net);
         return r;
+    }
+
+    private BigDecimal calculateFinalAmount(GoodsReceivedNote grn) {
+        BigDecimal discountPct = grn.getDiscountPct() != null ? grn.getDiscountPct() : BigDecimal.ZERO;
+        BigDecimal subtotal = grn.getLines().stream()
+                .map(line -> applyDiscount(line.getLineTotal(), discountPct))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // Catalog prices and the supplier discount produce the system total. Compare
+        // that with the invoice's entered TOTAL INCLUDING VAT; do not add VAT twice.
+        return subtotal.setScale(2, RoundingMode.HALF_UP);
     }
 
     private BigDecimal applyDiscount(BigDecimal lineTotal, BigDecimal discountPct) {

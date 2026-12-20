@@ -15,7 +15,11 @@ public class GrnResponse {
     private String grnNo;
     private CategoryType category;
     private String supplierName;
+    private LocalDate supplierInvoiceDate;
     private LocalDate receivedDate;
+    private BigDecimal vatPct;
+    private BigDecimal supplierFinalAmount;
+    private BigDecimal subtotalAfterDiscount;
     private Integer paymentTermsDays;
     private LocalDate dueDate;
     private Boolean paymentRequired;

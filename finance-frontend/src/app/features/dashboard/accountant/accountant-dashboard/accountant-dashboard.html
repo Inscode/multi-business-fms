@@ -59,6 +59,21 @@
     </ng-container>
 
     <div class="stat-grid">
+      <mat-card class="stat-card accent-red">
+        <div class="stat-label">Outstanding Amount</div>
+        <div class="stat-value" *ngIf="!loading; else skeleton">Rs {{ data?.totalOutstanding | number }}</div>
+        <div class="stat-sub">Unsettled bill balances</div>
+      </mat-card>
+      <mat-card class="stat-card accent-purple">
+        <div class="stat-label">Pending Bills</div>
+        <div class="stat-value" *ngIf="!loading; else skeleton">{{ data?.pendingBills }}</div>
+        <div class="stat-sub">Active bills in progress</div>
+      </mat-card>
+      <mat-card class="stat-card accent-amber">
+        <div class="stat-label">Cash Pending</div>
+        <div class="stat-value" *ngIf="!loading; else skeleton">Rs {{ data?.cashPending | number }}</div>
+        <div class="stat-sub">Cash bill balance to collect</div>
+      </mat-card>
       <mat-card class="stat-card accent-blue">
         <div class="stat-label">Total Bills Today</div>
         <div class="stat-value" *ngIf="!loading; else skeleton">{{ data?.totalBillsToday }}</div>

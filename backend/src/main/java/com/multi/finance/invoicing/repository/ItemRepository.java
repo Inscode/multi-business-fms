@@ -27,6 +27,12 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
     @Query("SELECT i FROM Item i JOIN FETCH i.brand ORDER BY i.brand.name, i.description")
     List<Item> findAllWithBrand();
 
+    @Query("SELECT i FROM Item i JOIN FETCH i.brand WHERE i.active = true AND i.category <> :category ORDER BY i.brand.name, i.description")
+    List<Item> findActiveWithBrandExcludingCategory(@Param("category") CategoryType category);
+
+    @Query("SELECT i FROM Item i JOIN FETCH i.brand WHERE i.category <> :category ORDER BY i.brand.name, i.description")
+    List<Item> findAllWithBrandExcludingCategory(@Param("category") CategoryType category);
+
     @Modifying
     @Query("UPDATE Item i SET i.stockQty = i.stockQty + :delta WHERE i.id = :id")
     void adjustStock(@Param("id") Long id, @Param("delta") int delta);

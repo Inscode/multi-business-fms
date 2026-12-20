@@ -31,7 +31,12 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="date-field">
-        <mat-label>Received date</mat-label>
+        <mat-label>Supplier invoice date</mat-label>
+        <input matInput type="date" [(ngModel)]="supplierInvoiceDate" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="date-field">
+        <mat-label>Goods received date</mat-label>
         <input matInput type="date" [(ngModel)]="receivedDate" />
       </mat-form-field>
 
@@ -40,6 +45,13 @@
         <input matInput type="number" min="0" [(ngModel)]="paymentTermsDays"
                placeholder="e.g. 70" />
         <mat-hint *ngIf="dueDatePreview">Due {{ dueDatePreview | date:'dd MMM yyyy' }}</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="amount-field">
+        <mat-label>Supplier total including VAT</mat-label>
+        <span matPrefix>Rs&nbsp;</span>
+        <input matInput type="number" min="0" step="0.01" [(ngModel)]="supplierFinalAmount" />
+        <mat-hint>Enter the invoice's final payable amount</mat-hint>
       </mat-form-field>
     </div>
 
@@ -57,6 +69,51 @@
       only items in this category can be received on this note.
       Prices come from the catalog and cannot be typed; supplier discount
       {{ discountPct | number:'1.0-2' }}%.
+    </div>
+
+    <div class="paste-toolbar">
+      <button type="button" mat-stroked-button (click)="showPaste = !showPaste">
+        <mat-icon>content_paste</mat-icon>{{ showPaste ? 'Close Paste Lines' : 'Paste Lines' }}
+      </button>
+    </div>
+
+    <div class="paste-panel" *ngIf="showPaste">
+      <div class="paste-heading">
+        <strong>Paste supplier invoice items</strong>
+        <span>Accepted format: <code>item code, quantity, MRP</code>. The system price is calculated from MRP less 18%; the supplier unit price is not used as GRN cost.</span>
+      </div>
+      <div class="prompt-box">
+        <div class="prompt-actions">
+          <button type="button" mat-button (click)="showPastePrompt = !showPastePrompt">
+            <mat-icon>{{ showPastePrompt ? 'expand_less' : 'expand_more' }}</mat-icon>
+            {{ showPastePrompt ? 'Hide AI prompt' : 'Show AI prompt' }}
+          </button>
+          <button type="button" mat-button (click)="copyGrnPrompt()">
+            <mat-icon>{{ promptCopied ? 'check' : 'content_copy' }}</mat-icon>{{ promptCopied ? 'Copied' : 'Copy prompt' }}
+          </button>
+        </div>
+        <pre *ngIf="showPastePrompt" class="ai-prompt">{{ grnAiPrompt }}</pre>
+      </div>
+      <textarea class="paste-input" rows="7" [(ngModel)]="pasteText"
+                [ngModelOptions]="{ standalone: true }"
+                placeholder="code,qty,mrp&#10;3913,50,920.00"></textarea>
+      <div class="paste-actions">
+        <button type="button" mat-flat-button color="primary" (click)="applyPaste()" [disabled]="!pasteText.trim()">
+          <mat-icon>playlist_add</mat-icon> Add Matched Items
+        </button>
+        <button type="button" mat-button (click)="pasteText = ''; pasteResult = null">Clear</button>
+      </div>
+      <div class="paste-result" *ngIf="pasteResult">
+        <div class="paste-ok" *ngIf="pasteResult.added">{{ pasteResult.added }} line(s) added using the catalog price.</div>
+        <div class="paste-warning" *ngFor="let code of pasteResult.unknown">Could not match item code {{ code }}. Add it manually below.</div>
+        <div class="paste-warning" *ngFor="let entry of pasteResult.ambiguous">
+          Code {{ entry.code }} (qty {{ entry.qty }}) matches multiple items and was not added:
+          <strong>{{ entry.candidates.join(', ') }}</strong>. Choose the correct item manually below.
+        </div>
+        <div class="paste-warning" *ngFor="let mismatch of pasteResult.mismatched">
+          {{ mismatch.code }} was matched by code, but MRP less 18% is {{ mismatch.expected | number:'1.2-2' }} and the system price is {{ mismatch.catalog | number:'1.2-2' }}. Check the item and price.
+        </div>
+      </div>
     </div>
 
     <!-- Lines -->
@@ -139,21 +196,39 @@
         <span><strong>{{ formQty }}</strong> units</span>
         <span>Gross <strong>Rs {{ formTotal | number:'1.2-2' }}</strong></span>
         <span class="disc">− {{ discountPct | number:'1.0-2' }}% ({{ formDiscountAmount | number:'1.2-2' }})</span>
-        <span class="net">Final <strong>Rs {{ formNetTotal | number:'1.2-2' }}</strong></span>
+        <span>After discount <strong>Rs {{ formNetTotal | number:'1.2-2' }}</strong></span>
+        <span class="net">Calculated final <strong>Rs {{ formFinalAmount | number:'1.2-2' }}</strong></span>
       </div>
       <div class="form-actions">
         <button mat-button (click)="cancelForm()">Cancel</button>
-        <button mat-flat-button color="primary" (click)="submit()" [disabled]="!formValid || saving">
+        <button mat-flat-button color="primary" (click)="submit()" [disabled]="!formValid || !finalAmountMatches || saving">
           <mat-spinner diameter="16" *ngIf="saving"></mat-spinner>
-          {{ saving ? '' : 'Submit for approval' }}
+          {{ saving ? '' : 'Record GRN and add stock' }}
         </button>
       </div>
     </div>
 
-    <div class="approval-note">
-      <mat-icon>schedule</mat-icon>
-      Stock is only added once an admin approves this note.
+    <div class="amount-mismatch" *ngIf="supplierFinalAmount != null && !finalAmountMatches">
+      <mat-icon>warning</mat-icon>
+      Supplier total (including VAT) does not match. Entered Rs {{ supplierFinalAmount | number:'1.2-2' }}; calculated from catalog prices and the supplier discount: Rs {{ formFinalAmount | number:'1.2-2' }}. Check the item codes, quantities, MRP, discount and final amount. Saving is blocked until they match.
     </div>
+    <div class="amount-missing" *ngIf="supplierFinalAmount == null">
+      Enter the supplier's total including VAT. The GRN cannot be saved until it matches the calculated catalog total.
+    </div>
+
+    <div class="approval-note">
+      <mat-icon>inventory</mat-icon>
+      Saving records this GRN and adds its quantities to stock immediately.
+    </div>
+  </div>
+
+  <div class="grn-date-filter" *ngIf="isAdmin">
+    <label>Received from <input type="date" [(ngModel)]="fromReceivedDate" [max]="toReceivedDate" /></label>
+    <label>Received to <input type="date" [(ngModel)]="toReceivedDate" [min]="fromReceivedDate" /></label>
+    <button mat-stroked-button color="primary" (click)="applyReceivedDateFilter()"
+            [disabled]="!fromReceivedDate || !toReceivedDate || fromReceivedDate > toReceivedDate">
+      <mat-icon>filter_alt</mat-icon> Apply date range
+    </button>
   </div>
 
   <!-- ── Status tabs ─────────────────────────────────────────────── -->
@@ -189,6 +264,7 @@
           <th>GRN No.</th>
           <th>Category</th>
           <th>Supplier</th>
+          <th>Invoice date</th>
           <th>Received</th>
           <th class="r">Units</th>
           <th class="r">Gross</th>
@@ -206,11 +282,12 @@
             <td class="bold">{{ g.grnNo }}</td>
             <td><span class="badge" [ngClass]="categoryClass(g.category)">{{ g.category }}</span></td>
             <td>{{ g.supplierName || '—' }}</td>
+            <td>{{ g.supplierInvoiceDate ? (g.supplierInvoiceDate | date:'dd MMM yyyy') : '—' }}</td>
             <td>{{ g.receivedDate | date:'dd MMM yyyy' }}</td>
             <td class="r">{{ g.totalQty }}</td>
             <td class="r">{{ g.totalCost ? (g.totalCost | number:'1.2-2') : '—' }}</td>
             <td class="c muted">{{ g.discountPct | number:'1.0-2' }}%</td>
-            <td class="r amount">{{ g.netTotal ? ('Rs ' + (g.netTotal | number:'1.2-2')) : '—' }}</td>
+            <td class="r amount">{{ g.netTotal != null ? ('Rs ' + (g.netTotal | number:'1.2-2')) : '—' }}</td>
             <td>
               <span *ngIf="!g.paymentRequired" class="badge info">Opening stock</span>
               <span *ngIf="g.paymentRequired && g.dueDate">
@@ -249,7 +326,7 @@
 
           <!-- Reject reason -->
           <tr *ngIf="rejectingId === g.id">
-            <td colspan="12" class="reject-row">
+            <td colspan="13" class="reject-row">
               <mat-form-field appearance="outline" class="reject-field">
                 <mat-label>Reason for rejection</mat-label>
                 <input matInput [(ngModel)]="rejectReason" placeholder="Why is this being rejected?" />
@@ -262,7 +339,7 @@
 
           <!-- Lines -->
           <tr *ngIf="expandedId === g.id">
-            <td colspan="12" class="lines-cell">
+            <td colspan="13" class="lines-cell">
               <div class="grn-note" *ngIf="g.notes"><strong>Notes:</strong> {{ g.notes }}</div>
               <div class="grn-note reject-note" *ngIf="g.rejectionReason">
                 <strong>Rejected:</strong> {{ g.rejectionReason }}
@@ -271,6 +348,12 @@
               <div class="grn-note approved-note" *ngIf="g.status === 'APPROVED'">
                 <mat-icon>check_circle</mat-icon>
                 Stock added by {{ g.reviewedBy }} on {{ g.reviewedAt | date:'dd MMM yyyy, HH:mm' }}
+              </div>
+
+              <div class="grn-tax-summary" *ngIf="g.vatPct != null">
+                <span>Calculated after discount <strong>Rs {{ g.subtotalAfterDiscount | number:'1.2-2' }}</strong></span>
+                <span>Supplier VAT rate <strong>{{ g.vatPct }}%</strong></span>
+                <span>Supplier total <strong>Rs {{ g.supplierFinalAmount | number:'1.2-2' }}</strong></span>
               </div>
 
               <table class="inner-table">

@@ -36,6 +36,7 @@ export class InvoiceListComponent implements OnInit {
 
   /** Voiding an invoice moves stock and cancels a bill; not a clerical decision. */
   get isAdmin(): boolean { return this.auth.getRole() === 'ADMIN'; }
+  get canCancel(): boolean { return ['ADMIN', 'ACCOUNTANT', 'MAIN_ACCOUNTANT'].includes(this.auth.getRole() ?? ''); }
 
   /**
    * Voids the invoice and the bill it raised, and returns the goods to stock.
@@ -47,25 +48,42 @@ export class InvoiceListComponent implements OnInit {
     this.dialog.open(ConfirmDialog, {
       data: {
         title: 'Cancel ' + inv.invoiceNo,
-        message:
-          `The goods go back into stock and bill ${inv.invoiceNo} is cancelled with it `
-          + 'in the bills section.\n\nThe invoice itself is kept under its number — it '
-          + 'was issued, and the stock moved, so the record of that stays.\n\n'
-          + 'If money has been collected on that bill, nothing is changed at all.',
+        message: `Cancelling ${inv.invoiceNo} returns its goods to stock and cancels its linked bill. Cancellation is blocked if that bill has payments.`,
         confirmText: 'Cancel invoice',
         confirmColor: 'warn',
+        selectOptions: [
+          { value: 'COULD_NOT_DELIVER', label: 'Could not deliver' },
+          { value: 'CUSTOMER_CANCELLED', label: 'Customer cancelled' },
+          { value: 'NEED_ADDITIONAL_ITEMS', label: 'Need to add additional items' },
+          { value: 'LINKED_BILL', label: 'Linked bill' },
+          { value: 'OTHER', label: 'Other' },
+        ],
+        selectLabel: 'Cancellation reason',
         showInput: true,
-        inputLabel: 'Reason (required)',
+        inputForValues: ['LINKED_BILL', 'OTHER'],
+        inputLabels: {
+          LINKED_BILL: 'Invoice number linked to this bill',
+          OTHER: 'Please explain',
+        },
+        inputAsText: true,
+        inputRequired: true,
       },
       maxWidth: '95vw',
     }).afterClosed().subscribe(result => {
       if (!result?.confirmed) return;
-      const reason = String(result.inputValue ?? '').trim();
-      if (!reason) {
+      const inputRequired = ['LINKED_BILL', 'OTHER'].includes(result.selectValue);
+      if (!result.selectValue || (inputRequired && !String(result.inputValue ?? '').trim())) {
         this.snackBar.open('A reason is needed to cancel an invoice.', 'OK',
                            { duration: 4000 });
         return;
       }
+      const reason = result.selectValue === 'OTHER'
+        ? `Other: ${String(result.inputValue).trim()}`
+        : result.selectValue === 'LINKED_BILL'
+          ? `Linked bill: ${String(result.inputValue).trim()}`
+          : result.selectValue === 'NEED_ADDITIONAL_ITEMS'
+            ? 'Need to add additional items'
+            : result.selectValue === 'COULD_NOT_DELIVER' ? 'Could not deliver' : 'Customer cancelled';
       this.svc.cancel(inv.id, reason).subscribe({
         next: () => {
           this.snackBar.open('Cancelled, and the stock is back.', 'OK', { duration: 4000 });

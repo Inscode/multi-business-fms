@@ -10,6 +10,9 @@ export interface AccountantDashboardData {
   inShopBills: number;
   receivedBills: number;
   pendingPayments: number;
+  pendingBills: number;
+  totalOutstanding: number;
+  cashPending: number;
   recentBills: BillSummary[];
   unassignedBills: BillSummary[];
   todayReminders: BillReminderResponse[];

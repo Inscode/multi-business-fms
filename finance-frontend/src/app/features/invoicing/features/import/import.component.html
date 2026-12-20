@@ -3,7 +3,7 @@
   <div class="page-title">
     <mat-icon>upload_file</mat-icon>
     @if (selectedCategory) {
-      Import {{ selectedCategory === 'RAINCO' ? 'Rainco' : 'Stationery' }} XLS
+      Import Rainco XLS
     } @else {
       Import Ventura XLS
     }
@@ -18,17 +18,13 @@
           <mat-icon>beach_access</mat-icon>
           Import Rainco
         </button>
-        <button mat-flat-button color="primary" (click)="chooseCategory('STATIONERY')">
-          <mat-icon>edit</mat-icon>
-          Import Stationery
-        </button>
       </div>
     </div>
   }
 
   @if (selectedCategory) {
     <div class="category-badge">
-      <span>Importing: <strong>{{ selectedCategory === 'RAINCO' ? 'Rainco' : 'Stationery' }}</strong></span>
+      <span>Importing: <strong>Rainco</strong></span>
       @if (batchId) {
         <span class="batch-badge" matTooltip="These files are summarised together">
           <mat-icon>library_add_check</mat-icon>
@@ -416,9 +412,9 @@
             <div>
               <strong>{{ blockedInvoices().length }} invoice(s) will not be imported</strong>
               <span>
-                An item on each could not be matched to exactly one catalog item, so importing
-                would record the wrong value and move the wrong stock. Fix the item's code or
-                price in the catalog, then upload the file again.
+                These invoices have a blocking issue, such as an unmatched item or missing
+                invoice reference. Choosing a customer does not clear that issue; the affected
+                invoice will remain skipped until its blocking issue is fixed.
               </span>
             </div>
           </div>
@@ -498,7 +494,7 @@
             </div>
 
             <!-- Customer — invoices are often raised under a name that isn't the real buyer -->
-            @if (!inv.blocked && !inv.alreadyImported) {
+            @if (!inv.alreadyImported) {
               @if (sheetFreeQty(inv) > 0) {
                 <div class="sheet-free">
                   <mat-icon>redeem</mat-icon>
@@ -535,17 +531,6 @@
                   }
                 </mat-form-field>
 
-                @if (isStationery) {
-                  <div class="umbrella-field">
-                    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="umb-input">
-                      <mat-label>Free K01047</mat-label>
-                      <input matInput type="number" min="0" [(ngModel)]="inv.freeUmbrella"
-                             placeholder="0">
-                      <mat-hint>Umbrellas given free — no charge, stock still reduced</mat-hint>
-                    </mat-form-field>
-                  </div>
-                }
-
                 @if (inv.chosenId == null) {
                   <span class="cust-warn">
                     <mat-icon>person_search</mat-icon>
@@ -559,6 +544,12 @@
                   </span>
                 }
               </div>
+              @if (inv.blocked) {
+                <div class="customer-blocked-note">
+                  You can choose the customer, but this invoice will still be skipped until its
+                  blocking issue is fixed: {{ inv.blockReason }}.
+                </div>
+              }
             }
             <div class="table-wrap">
               <table class="data-table sm-table">

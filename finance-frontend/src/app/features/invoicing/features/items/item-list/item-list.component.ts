@@ -58,7 +58,7 @@ export class ItemListComponent implements OnInit {
   form = this.fb.group({
     itemCode:       ['', Validators.required],
     description:    ['', Validators.required],
-    category:       ['STATIONERY' as CategoryType, Validators.required],
+    category:       ['RAINCO' as CategoryType, Validators.required],
     brandId:        [null as number | null, Validators.required],
     mrp:            [null as number | null],
     marginPct:      [null as number | null],
@@ -71,7 +71,7 @@ export class ItemListComponent implements OnInit {
 
   ngOnInit() {
     this.bsvc.list().pipe(catchError(() => of([]))).subscribe(b => {
-      this.brands = b; this.cdr.markForCheck();
+      this.brands = b.filter(brand => brand.category !== 'STATIONERY'); this.cdr.markForCheck();
     });
     this.load();
   }
@@ -123,7 +123,7 @@ export class ItemListComponent implements OnInit {
     this.formError = '';
     this.requestNotice = '';
     this.setReasonRequired(!this.isAdmin);
-    this.form.reset({ category: 'STATIONERY', active: true, stockQty: 0 });
+    this.form.reset({ category: 'RAINCO', active: true, stockQty: 0 });
     this.showForm = true;
     this.adjustingItem = null;
     this.cdr.markForCheck();

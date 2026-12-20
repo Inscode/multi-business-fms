@@ -12,8 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Stock receipt. An accountant (or admin) records what arrived; stock only moves
- * once an admin approves — so an unapproved GRN never inflates inventory.
+ * Stock receipt. New GRNs post stock immediately in the creation transaction.
+ * Pending status remains for older notes created before direct posting was introduced.
  *
  * A GRN is category-wise: every line must be an item of the GRN's category.
  */
@@ -39,6 +39,17 @@ public class GoodsReceivedNote {
 
     @Column(name = "received_date", nullable = false)
     private LocalDate receivedDate;
+
+    @Column(name = "supplier_invoice_date")
+    private LocalDate supplierInvoiceDate;
+
+    /** Null on historical GRNs; new notes retain the VAT percentage printed on the supplier invoice. */
+    @Column(name = "vat_pct", precision = 5, scale = 2)
+    private java.math.BigDecimal vatPct;
+
+    /** Supplier's entered tax-inclusive total, validated against the calculated amount. */
+    @Column(name = "supplier_final_amount", precision = 14, scale = 2)
+    private java.math.BigDecimal supplierFinalAmount;
 
     /**
      * Supplier discount for this note, snapshotted from the category's rate at creation

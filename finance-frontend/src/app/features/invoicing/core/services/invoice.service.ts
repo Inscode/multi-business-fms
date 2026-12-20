@@ -23,6 +23,11 @@ export class InvoiceService {
     return this.http.get<Page<InvoiceSummary>>(this.base, { params });
   }
 
+  cancelled(from: string, to: string, page = 0): Observable<Page<InvoiceSummary>> {
+    const params = new HttpParams().set('from', from).set('to', to).set('page', page).set('size', 20);
+    return this.http.get<Page<InvoiceSummary>>(`${this.base}/cancelled`, { params });
+  }
+
   update(id: number, req: any): Observable<Invoice> {
     return this.http.put<Invoice>(`${this.base}/${id}`, req);
   }

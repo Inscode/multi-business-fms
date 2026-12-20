@@ -33,6 +33,12 @@ import { InvoiceReviewService } from './core/services/invoice-review.service';
       </a>
 
       @if (canViewInvoices) {
+        <a routerLink="/invoicing/cancelled" routerLinkActive="active">
+          <mat-icon>event_busy</mat-icon> Cancelled
+        </a>
+      }
+
+      @if (canViewInvoices) {
         <a routerLink="/invoicing/items" routerLinkActive="active">
           <mat-icon>inventory_2</mat-icon> Items
         </a>
@@ -104,6 +110,11 @@ import { InvoiceReviewService } from './core/services/invoice-review.service';
       font-weight: 700;
       line-height: 18px;
       text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      .inv-nav { gap: 2px; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
+      .inv-nav a { flex: 0 0 auto; padding: 9px 11px; font-size: 12px; white-space: nowrap; }
     }
   `],
 })

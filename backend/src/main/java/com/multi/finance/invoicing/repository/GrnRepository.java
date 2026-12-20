@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDate;
 
 public interface GrnRepository extends JpaRepository<GoodsReceivedNote, Long> {
 
@@ -19,6 +20,14 @@ public interface GrnRepository extends JpaRepository<GoodsReceivedNote, Long> {
     @Query("SELECT DISTINCT g FROM GoodsReceivedNote g LEFT JOIN FETCH g.lines l " +
            "LEFT JOIN FETCH l.item ORDER BY g.createdAt DESC")
     List<GoodsReceivedNote> findAllWithLines();
+
+    @Query("SELECT DISTINCT g FROM GoodsReceivedNote g LEFT JOIN FETCH g.lines l " +
+           "LEFT JOIN FETCH l.item WHERE (:status IS NULL OR g.status = :status) " +
+           "AND (:from IS NULL OR g.receivedDate >= :from) " +
+           "AND (:to IS NULL OR g.receivedDate <= :to) ORDER BY g.createdAt DESC")
+    List<GoodsReceivedNote> findWithFilters(@Param("status") GrnStatus status,
+                                           @Param("from") LocalDate from,
+                                           @Param("to") LocalDate to);
 
     @Query("SELECT g FROM GoodsReceivedNote g LEFT JOIN FETCH g.lines l " +
            "LEFT JOIN FETCH l.item WHERE g.id = :id")

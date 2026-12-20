@@ -25,7 +25,11 @@ export interface Grn {
   grnNo: string;
   category: CategoryType;
   supplierName: string | null;
+  supplierInvoiceDate: string | null;
   receivedDate: string;
+  vatPct: number | null;
+  supplierFinalAmount: number | null;
+  subtotalAfterDiscount: number | null;
   paymentTermsDays: number | null;
   dueDate: string | null;
   paymentRequired: boolean;
@@ -49,7 +53,9 @@ export interface Grn {
 export interface GrnRequest {
   category: CategoryType;
   supplierName?: string;
+  supplierInvoiceDate: string;
   receivedDate: string;
+  supplierFinalAmount: number;
   paymentTermsDays?: number;
   paymentRequired?: boolean;
   notes?: string;
@@ -63,9 +69,11 @@ export class GrnService {
 
   constructor(private http: HttpClient) {}
 
-  list(status?: GrnStatus): Observable<Grn[]> {
+  list(status?: GrnStatus, from?: string, to?: string): Observable<Grn[]> {
     let params = new HttpParams();
     if (status) params = params.set('status', status);
+    if (from) params = params.set('from', from);
+    if (to) params = params.set('to', to);
     return this.http.get<Grn[]>(this.base, { params });
   }
 

@@ -116,6 +116,7 @@ export interface InvoiceSummary {
   cancelled?: boolean;
   cancelReason?: string;
   cancelledBy?: string;
+  cancelledAt?: string;
 
   id: number;
   invoiceNo: string;
